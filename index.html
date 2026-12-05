@@ -180,34 +180,33 @@
       render();
     }
 
-    function render() {
-      const bal = txs.reduce((s, t) => t.type === 'income' ? s + t.amount : s - (t.amount + t.fee), 0);
-      document.getElementById('balance').innerText = bal.toLocaleString() + ' ETB';
+   let currentFilter = 'All';
 
-      document.getElementById('tx-list').innerHTML = txs.map(t => `
-        <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <strong>${t.cat}</strong> <span style="font-size:11px; background:#f1f5f9; padding:2px 6px; border-radius:6px;">${t.wallet}</span>
-            <div style="font-size:12px; color:#64748b;">${t.note} ${t.fee > 0 ? `(Fee: ${t.fee} ETB)` : ''}</div>
-          </div>
-          <strong style="color:${t.type === 'income' ? '#059669' : '#dc2626'};">
-            ${t.type === 'income' ? '+' : '-'}${(t.amount + t.fee).toLocaleString()} ETB
-          </strong>
-        </div>
-      `).join('');
+function setFilter(w) {
+  currentFilter = w;
+  document.querySelectorAll('#filter-chips .chip').forEach(b => b.classList.toggle('active', b.innerText === w));
+  render();
+}
 
-      document.getElementById('equb-list').innerHTML = equbs.map(e => `
-        <div class="card">
-          <div style="display:flex; justify-content:space-between;">
-            <strong>${e.title}</strong>
-            <strong style="color:#059669;">${e.amount.toLocaleString()} ETB</strong>
-          </div>
-          <div style="font-size:13px; color:#64748b; margin:6px 0;">Round ${e.paid} of ${e.total} (Pool: ${(e.amount * e.total).toLocaleString()} ETB)</div>
-          <button onclick="payRound(${e.id})" style="padding:6px 12px; background:#f1f5f9; border:none; border-radius:8px; font-weight:bold; font-size:12px;">+ Mark Next Round Paid</button>
-        </div>
-      `).join('');
-    }
-    render();
+function deleteTx(id) {
+  txs = txs.filter(t => t.id !== id);
+  localStorage.setItem('kise_tx', JSON.stringify(txs));
+  render();
+}
+
+function render() {
+  const bal = txs.reduce((s, t) => t.type === 'income' ? s + t.amount : s - (t.amount + t.fee), 0);
+  document.getElementById('balance').innerText = bal.toLocaleString() + ' ETB';
+  const list = currentFilter === 'All' ? txs : txs.filter(t => t.wallet === currentFilter);
+  document.getElementById('tx-list').innerHTML = list.map(t =>
+    `<div class="card" style="display:flex;justify-content:space-between;align-items:center;">` +
+    `<div><strong>${t.cat}</strong> <small>(${t.wallet})</small><div style="font-size:12px;color:#64748b;">${t.note}</div></div>` +
+    `<div style="display:flex;align-items:center;gap:8px;"><strong style="color:${t.type==='income'?'#059669':'#dc2626'}">${t.type==='income'?'+':'-'}${(t.amount+t.fee).toLocaleString()} ETB</strong>` +
+    `<button onclick="deleteTx(${t.id})" style="border:none;background:none;color:#94a3b8;">✕</button></div></div>`
+  ).join('');
+}
+render();
+
   </script>
 </body>
 </html>
