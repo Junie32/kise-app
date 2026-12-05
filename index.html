@@ -123,27 +123,67 @@
     <button onclick="switchTab('equb')" style="background:none; border:none; font-weight:bold; color:#64748b;">🤝 Equb</button>
   </div>
 
-  <script>
-    if (window.Telegram?.WebApp) {
-      const tg = window.Telegram.WebApp;
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
       tg.ready();
       tg.expand();
       const u = tg.initDataUnsafe?.user;
       if (u?.first_name) document.getElementById('greeting').innerText = `Selam, ${u.first_name} 👋`;
     }
+    const buzz = () => tg?.HapticFeedback?.impactOccurred('light');
 
     let txs = JSON.parse(localStorage.getItem('kise_tx') || '[{"id":1,"type":"income","amount":15000,"fee":0,"wallet":"CBE","cat":"Salary","note":"Starting balance"}]');
     let equbs = JSON.parse(localStorage.getItem('kise_eq') || '[{"id":1,"title":"Friends Monthly Equb","amount":2000,"paid":2,"total":10}]');
+    let budgetLimit = Number(localStorage.getItem('kise_budget') || 15000);
+    let hideBal = false, lang = 'en', currentFilter = 'All';
 
+    // #4 Ethiopian Calendar Converter
+    function getEthDate() {
+      const months = ['መስከረም','ጥቅምት','ኅዳር','ታኅሣሥ','ጥር','የካቲት','መጋቢት','ሚያዝያ','ግንቦት','ሰኔ','ሐምሌ','ነሐሴ','ጳጉሜ'];
+      const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+      const jdn = Math.floor((1461*(y+4800+Math.floor((m-14)/12)))/4)+Math.floor((367*(m-2-12*Math.floor((m-14)/12)))/12)-Math.floor((3*Math.floor((y+4900+Math.floor((m-14)/12))/100))/4)+day-32075;
+      const r = (jdn - 1723856) % 1461, n = (r % 365) + 365 * Math.floor(r / 1460);
+      const ey = 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460);
+      return `${months[Math.floor(n / 30)]} ${(n % 30) + 1}, ${ey} ዓ.ም`;
+    }
+    document.getElementById('eth-date').innerText = '📅 ' + getEthDate();
+
+    // #3 Amharic / English Toggle
+    const dict = {
+      en: { btn: 'አማርኛ', bal: 'Net Balance', fees: 'Total Fees Paid', bud: 'Monthly Budget', home: '🏠 Home', add: '+ Add', eq: '🤝 Equb' },
+      am: { btn: 'EN', bal: 'ጠቅላላ ቀሪ ሂሳብ', fees: 'የተከፈለ ኮሚሽን', bud: 'ወርሃዊ በጀት', home: '🏠 ዋና', add: '+ ጨምር', eq: '🤝 ዕቁብ' }
+    };
+    function toggleLang() {
+      buzz(); lang = lang === 'en' ? 'am' : 'en'; const t = dict[lang];
+      document.getElementById('lang-btn').innerText = t.btn;
+      document.getElementById('lbl-bal').innerText = t.bal;
+      document.getElementById('lbl-fees').innerText = t.fees;
+      document.getElementById('lbl-budget').innerText = t.bud;
+      document.getElementById('nav-home').innerText = t.home;
+      document.getElementById('nav-add').innerText = t.add;
+      document.getElementById('nav-equb').innerText = t.eq;
+    }
+
+    function toggleEye() { buzz(); hideBal = !hideBal; render(); }
+    function editBudget() {
+      const val = prompt('Set Monthly Spending Limit (ETB):', budgetLimit);
+      if (val && Number(val) > 0) { budgetLimit = Number(val); localStorage.setItem('kise_budget', budgetLimit); render(); }
+    }
     function switchTab(t) {
+      buzz();
       ['home', 'add', 'equb'].forEach(id => document.getElementById('tab-' + id).classList.add('hidden'));
       document.getElementById('tab-' + t).classList.remove('hidden');
       render();
     }
+    function setFilter(w) {
+      buzz(); currentFilter = w;
+      document.querySelectorAll('#filter-chips .chip').forEach(b => b.classList.toggle('active', b.innerText === w));
+      render();
+    }
+    function deleteTx(id) { buzz(); txs = txs.filter(t => t.id !== id); localStorage.setItem('kise_tx', JSON.stringify(txs)); render(); }
 
     function parseSMS() {
-      const text = document.getElementById('sms-input').value.trim();
-      if (!text) return;
+      buzz(); const text = document.getElementById('sms-input').value.trim(); if (!text) return;
       if (/telebirr/i.test(text)) document.getElementById('tx-wallet').value = 'Telebirr';
       else if (/CBE|Commercial Bank/i.test(text)) document.getElementById('tx-wallet').value = 'CBE';
       document.getElementById('tx-type').value = /(received|credited|deposited)/i.test(text) ? 'income' : 'expense';
@@ -156,67 +196,63 @@
     }
 
     function saveTx() {
-      const amount = parseFloat(document.getElementById('tx-amount').value);
+      buzz(); const amount = parseFloat(document.getElementById('tx-amount').value);
       if (!amount || amount <= 0) return alert('Enter a valid amount');
-      txs.unshift({
-        id: Date.now(),
-        type: document.getElementById('tx-type').value,
-        amount,
-        fee: parseFloat(document.getElementById('tx-fee').value) || 0,
-        wallet: document.getElementById('tx-wallet').value,
-        cat: document.getElementById('tx-cat').value,
-        note: document.getElementById('tx-note').value || document.getElementById('tx-cat').value
-      });
+      txs.unshift({ id: Date.now(), type: document.getElementById('tx-type').value, amount, fee: parseFloat(document.getElementById('tx-fee').value) || 0, wallet: document.getElementById('tx-wallet').value, cat: document.getElementById('tx-cat').value, note: document.getElementById('tx-note').value || document.getElementById('tx-cat').value });
       localStorage.setItem('kise_tx', JSON.stringify(txs));
-      document.getElementById('tx-amount').value = '';
-      document.getElementById('tx-note').value = '';
+      document.getElementById('tx-amount').value = ''; document.getElementById('tx-note').value = '';
       switchTab('home');
     }
 
     function saveEqub() {
-      const title = document.getElementById('eq-title').value.trim();
-      const amount = parseFloat(document.getElementById('eq-amt').value);
-      const total = parseInt(document.getElementById('eq-total').value) || 10;
+      buzz(); const title = document.getElementById('eq-title').value.trim(), amount = parseFloat(document.getElementById('eq-amt').value), total = parseInt(document.getElementById('eq-total').value) || 10;
       if (!title || !amount) return alert('Fill in Equb name and amount');
       equbs.push({ id: Date.now(), title, amount, paid: 1, total });
       localStorage.setItem('kise_eq', JSON.stringify(equbs));
-      document.getElementById('eq-title').value = '';
-      document.getElementById('eq-amt').value = '';
-      render();
+      document.getElementById('eq-title').value = ''; document.getElementById('eq-amt').value = ''; render();
     }
+    function payRound(id) { buzz(); equbs = equbs.map(e => e.id === id && e.paid < e.total ? { ...e, paid: e.paid + 1 } : e); localStorage.setItem('kise_eq', JSON.stringify(equbs)); render(); }
 
-    function payRound(id) {
-      equbs = equbs.map(e => e.id === id && e.paid < e.total ? { ...e, paid: e.paid + 1 } : e);
-      localStorage.setItem('kise_eq', JSON.stringify(equbs));
-      render();
+    function render() {
+      const bal = txs.reduce((s, t) => t.type === 'income' ? s + t.amount : s - (t.amount + t.fee), 0);
+      const spent = txs.reduce((s, t) => t.type === 'expense' ? s + t.amount + t.fee : s, 0);
+      const fees = txs.reduce((s, t) => s + (t.fee || 0), 0);
+
+      document.getElementById('balance').innerText = hideBal ? '•••••• ETB' : bal.toLocaleString() + ' ETB';
+      document.getElementById('total-fees').innerText = hideBal ? '•••' : fees.toLocaleString() + ' ETB';
+
+      // #1 Budget Bar
+      const pct = Math.min(100, Math.round((spent / budgetLimit) * 100));
+      const bar = document.getElementById('budget-bar');
+      bar.style.width = pct + '%';
+      bar.style.background = pct >= 90 ? '#dc2626' : pct >= 75 ? '#f59e0b' : '#059669';
+      document.getElementById('budget-text').innerText = `${spent.toLocaleString()} / ${budgetLimit.toLocaleString()} ETB`;
+
+      // #5 Category Breakdown
+      const cats = {};
+      txs.filter(t => t.type === 'expense').forEach(t => cats[t.cat] = (cats[t.cat] || 0) + t.amount + t.fee);
+      const top = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      document.getElementById('cat-breakdown').innerHTML = '<strong style="font-size:13px;">Where Your Birr Goes</strong>' +
+        (top.length ? top.map(([c, v]) => `<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px;"><span>${c}</span><strong>${v.toLocaleString()} ETB (${spent ? Math.round((v/spent)*100) : 0}%)</strong></div>`).join('') : '<div style="font-size:12px;color:#64748b;margin-top:4px;">No expenses recorded yet.</div>');
+
+      // Filtered Transactions
+      const list = currentFilter === 'All' ? txs : txs.filter(t => t.wallet === currentFilter);
+      document.getElementById('tx-list').innerHTML = list.map(t =>
+        `<div class="card" style="display:flex;justify-content:space-between;align-items:center;">` +
+        `<div><strong>${t.cat}</strong> <small>(${t.wallet})</small><div style="font-size:12px;color:#64748b;">${t.note}</div></div>` +
+        `<div style="display:flex;align-items:center;gap:8px;"><strong style="color:${t.type==='income'?'#059669':'#dc2626'}">${hideBal?'•••':(t.type==='income'?'+':'-')+(t.amount+t.fee).toLocaleString()+' ETB'}</strong>` +
+        `<button onclick="deleteTx(${t.id})" style="border:none;background:none;color:#94a3b8;">✕</button></div></div>`
+      ).join('');
+
+      // Equbs
+      document.getElementById('equb-list').innerHTML = equbs.map(e =>
+        `<div class="card"><div style="display:flex;justify-content:space-between;"><strong>${e.title}</strong><strong style="color:#059669;">${e.amount.toLocaleString()} ETB</strong></div>` +
+        `<div style="font-size:13px;color:#64748b;margin:6px 0;">Round ${e.paid} of ${e.total} (Pool: ${(e.amount*e.total).toLocaleString()} ETB)</div>` +
+        `<button onclick="payRound(${e.id})" style="padding:6px 12px;background:#f1f5f9;border:none;border-radius:8px;font-weight:bold;font-size:12px;">+ Mark Next Round Paid</button></div>`
+      ).join('');
     }
+    render();
 
-   let currentFilter = 'All';
-
-function setFilter(w) {
-  currentFilter = w;
-  document.querySelectorAll('#filter-chips .chip').forEach(b => b.classList.toggle('active', b.innerText === w));
-  render();
-}
-
-function deleteTx(id) {
-  txs = txs.filter(t => t.id !== id);
-  localStorage.setItem('kise_tx', JSON.stringify(txs));
-  render();
-}
-
-function render() {
-  const bal = txs.reduce((s, t) => t.type === 'income' ? s + t.amount : s - (t.amount + t.fee), 0);
-  document.getElementById('balance').innerText = bal.toLocaleString() + ' ETB';
-  const list = currentFilter === 'All' ? txs : txs.filter(t => t.wallet === currentFilter);
-  document.getElementById('tx-list').innerHTML = list.map(t =>
-    `<div class="card" style="display:flex;justify-content:space-between;align-items:center;">` +
-    `<div><strong>${t.cat}</strong> <small>(${t.wallet})</small><div style="font-size:12px;color:#64748b;">${t.note}</div></div>` +
-    `<div style="display:flex;align-items:center;gap:8px;"><strong style="color:${t.type==='income'?'#059669':'#dc2626'}">${t.type==='income'?'+':'-'}${(t.amount+t.fee).toLocaleString()} ETB</strong>` +
-    `<button onclick="deleteTx(${t.id})" style="border:none;background:none;color:#94a3b8;">✕</button></div></div>`
-  ).join('');
-}
-render();
 
   </script>
 </body>
