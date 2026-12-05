@@ -28,9 +28,21 @@
   <!-- HOME TAB -->
   <div id="tab-home">
     <div class="hero">
-      <div style="font-size:13px; opacity:0.9;">Net Balance</div>
-      <div id="balance" style="font-size:30px; font-weight:bold; margin-top:4px;">0 ETB</div>
+  <div style="font-size:13px; opacity:0.85;">Net Balance</div>
+  <div id="balance" style="font-size:32px; font-weight:bold; margin:4px 0 14px;">0 ETB</div>
+  
+  <div style="display:flex; gap:10px;">
+    <div style="flex:1; background:rgba(255,255,255,0.15); padding:8px 12px; border-radius:10px;">
+      <div style="font-size:11px; opacity:0.85;">↓ Income</div>
+      <strong id="total-in" style="font-size:14px;">0 ETB</strong>
     </div>
+    <div style="flex:1; background:rgba(255,255,255,0.15); padding:8px 12px; border-radius:10px;">
+      <div style="font-size:11px; opacity:0.85;">↑ Spent + Fees</div>
+      <strong id="total-out" style="font-size:14px;">0 ETB</strong>
+    </div>
+  </div>
+</div>
+
     <h3 style="font-size:16px; margin-bottom:10px;">Recent Activity</h3>
     <div id="tx-list"></div>
   </div>
