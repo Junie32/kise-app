@@ -90,7 +90,9 @@
       <button class="btn-primary" style="background:#0f172a;" onclick="saveEqub()">Create Equb</button>
     </div>
   </div>
-
+<div style="background:#e2e8f0; height:8px; border-radius:99px; overflow:hidden; margin:8px 0;">
+  <div style="background:#059669; height:100%; width:${Math.round((e.paid / e.total) * 100)}%; transition:width 0.3s;"></div>
+</div>
   <!-- BOTTOM NAV -->
   <div class="nav">
     <button onclick="switchTab('home')" style="background:none; border:none; font-weight:bold; color:#059669;">🏠 Home</button>
