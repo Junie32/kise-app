@@ -1,0 +1,188 @@
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kise - Birr & Equb Tracker</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 16px 16px 85px; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; padding: 14px; border-radius: 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .hero { background: linear-gradient(135deg, #059669, #047857); color: #fff; padding: 20px; border-radius: 16px; margin-bottom: 18px; }
+    input, select, textarea { width: 100%; padding: 11px; margin-bottom: 10px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 15px; box-sizing: border-box; }
+    button { cursor: pointer; font-size: 15px; }
+    .btn-primary { width: 100%; padding: 12px; background: #059669; color: #fff; border: none; border-radius: 10px; font-weight: bold; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding: 10px 0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <div>
+      <div id="greeting" style="font-size:13px; color:#64748b;">Selam, Friend 👋</div>
+      <strong style="font-size:20px;">Kise Wallet</strong>
+    </div>
+    <span style="background:#dcfce7; color:#166534; padding:4px 10px; border-radius:12px; font-size:12px; font-weight:bold;">ETB</span>
+  </div>
+
+  <!-- HOME TAB -->
+  <div id="tab-home">
+    <div class="hero">
+      <div style="font-size:13px; opacity:0.9;">Net Balance</div>
+      <div id="balance" style="font-size:30px; font-weight:bold; margin-top:4px;">0 ETB</div>
+    </div>
+    <h3 style="font-size:16px; margin-bottom:10px;">Recent Activity</h3>
+    <div id="tx-list"></div>
+  </div>
+
+  <!-- ADD TAB -->
+  <div id="tab-add" class="hidden">
+    <h3 style="margin-top:0;">Paste Telebirr / CBE SMS</h3>
+    <textarea id="sms-input" rows="3" placeholder="Paste Telebirr or CBE confirmation SMS here..."></textarea>
+    <button onclick="parseSMS()" style="width:100%; padding:10px; background:#0ea5e9; color:#fff; border:none; border-radius:10px; font-weight:bold; margin-bottom:16px;">Auto-Fill from SMS ✨</button>
+
+    <div class="card">
+      <select id="tx-type">
+        <option value="expense">Expense (-)</option>
+        <option value="income">Income (+)</option>
+      </select>
+      <input type="number" id="tx-amount" placeholder="Amount (ETB)" />
+      <input type="number" id="tx-fee" placeholder="Transfer Fee (ETB)" value="0" />
+      <select id="tx-wallet">
+        <option value="Telebirr">Telebirr</option>
+        <option value="CBE">CBE / Bank</option>
+        <option value="Cash">Cash</option>
+      </select>
+      <select id="tx-cat">
+        <option value="Food">Food & Coffee</option>
+        <option value="Transport">Transport (Ride/Taxi)</option>
+        <option value="Telecom">Airtime & Data</option>
+        <option value="Equb">Equb</option>
+        <option value="Shopping">Shopping</option>
+        <option value="Salary">Salary / Income</option>
+      </select>
+      <input type="text" id="tx-note" placeholder="Note (optional)" />
+      <button class="btn-primary" onclick="saveTx()">Save Transaction</button>
+    </div>
+  </div>
+
+  <!-- EQUB TAB -->
+  <div id="tab-equb" class="hidden">
+    <h3 style="margin-top:0;">My Equb Circles</h3>
+    <div id="equb-list"></div>
+    <div class="card" style="margin-top:14px;">
+      <h4 style="margin:0 0 10px;">Add New Equb</h4>
+      <input type="text" id="eq-title" placeholder="Equb Name (e.g. Work Equb)" />
+      <input type="number" id="eq-amt" placeholder="Contribution Amount (ETB)" />
+      <input type="number" id="eq-total" placeholder="Total Members (e.g. 10)" />
+      <button class="btn-primary" style="background:#0f172a;" onclick="saveEqub()">Create Equb</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="nav">
+    <button onclick="switchTab('home')" style="background:none; border:none; font-weight:bold; color:#059669;">🏠 Home</button>
+    <button onclick="switchTab('add')" style="background:#059669; color:#fff; border:none; border-radius:20px; padding:8px 18px; font-weight:bold;">+ Add</button>
+    <button onclick="switchTab('equb')" style="background:none; border:none; font-weight:bold; color:#64748b;">🤝 Equb</button>
+  </div>
+
+  <script>
+    if (window.Telegram?.WebApp) {
+      const tg = window.Telegram.WebApp;
+      tg.ready();
+      tg.expand();
+      const u = tg.initDataUnsafe?.user;
+      if (u?.first_name) document.getElementById('greeting').innerText = `Selam, ${u.first_name} 👋`;
+    }
+
+    let txs = JSON.parse(localStorage.getItem('kise_tx') || '[{"id":1,"type":"income","amount":15000,"fee":0,"wallet":"CBE","cat":"Salary","note":"Starting balance"}]');
+    let equbs = JSON.parse(localStorage.getItem('kise_eq') || '[{"id":1,"title":"Friends Monthly Equb","amount":2000,"paid":2,"total":10}]');
+
+    function switchTab(t) {
+      ['home', 'add', 'equb'].forEach(id => document.getElementById('tab-' + id).classList.add('hidden'));
+      document.getElementById('tab-' + t).classList.remove('hidden');
+      render();
+    }
+
+    function parseSMS() {
+      const text = document.getElementById('sms-input').value.trim();
+      if (!text) return;
+      if (/telebirr/i.test(text)) document.getElementById('tx-wallet').value = 'Telebirr';
+      else if (/CBE|Commercial Bank/i.test(text)) document.getElementById('tx-wallet').value = 'CBE';
+      document.getElementById('tx-type').value = /(received|credited|deposited)/i.test(text) ? 'income' : 'expense';
+      const amt = text.match(/(?:ETB\s?)([\d,]+\.?\d*)|([\d,]+\.?\d*)(?:\s?ETB)/i);
+      if (amt) document.getElementById('tx-amount').value = (amt[1] || amt[2]).replace(/,/g, '');
+      const fee = text.match(/(?:fee|charge|service charge)[^\d]*([\d,]+\.?\d*)/i);
+      document.getElementById('tx-fee').value = fee ? fee[1].replace(/,/g, '') : '0';
+      document.getElementById('tx-note').value = text.slice(0, 45) + '...';
+      document.getElementById('sms-input').value = '';
+    }
+
+    function saveTx() {
+      const amount = parseFloat(document.getElementById('tx-amount').value);
+      if (!amount || amount <= 0) return alert('Enter a valid amount');
+      txs.unshift({
+        id: Date.now(),
+        type: document.getElementById('tx-type').value,
+        amount,
+        fee: parseFloat(document.getElementById('tx-fee').value) || 0,
+        wallet: document.getElementById('tx-wallet').value,
+        cat: document.getElementById('tx-cat').value,
+        note: document.getElementById('tx-note').value || document.getElementById('tx-cat').value
+      });
+      localStorage.setItem('kise_tx', JSON.stringify(txs));
+      document.getElementById('tx-amount').value = '';
+      document.getElementById('tx-note').value = '';
+      switchTab('home');
+    }
+
+    function saveEqub() {
+      const title = document.getElementById('eq-title').value.trim();
+      const amount = parseFloat(document.getElementById('eq-amt').value);
+      const total = parseInt(document.getElementById('eq-total').value) || 10;
+      if (!title || !amount) return alert('Fill in Equb name and amount');
+      equbs.push({ id: Date.now(), title, amount, paid: 1, total });
+      localStorage.setItem('kise_eq', JSON.stringify(equbs));
+      document.getElementById('eq-title').value = '';
+      document.getElementById('eq-amt').value = '';
+      render();
+    }
+
+    function payRound(id) {
+      equbs = equbs.map(e => e.id === id && e.paid < e.total ? { ...e, paid: e.paid + 1 } : e);
+      localStorage.setItem('kise_eq', JSON.stringify(equbs));
+      render();
+    }
+
+    function render() {
+      const bal = txs.reduce((s, t) => t.type === 'income' ? s + t.amount : s - (t.amount + t.fee), 0);
+      document.getElementById('balance').innerText = bal.toLocaleString() + ' ETB';
+
+      document.getElementById('tx-list').innerHTML = txs.map(t => `
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong>${t.cat}</strong> <span style="font-size:11px; background:#f1f5f9; padding:2px 6px; border-radius:6px;">${t.wallet}</span>
+            <div style="font-size:12px; color:#64748b;">${t.note} ${t.fee > 0 ? `(Fee: ${t.fee} ETB)` : ''}</div>
+          </div>
+          <strong style="color:${t.type === 'income' ? '#059669' : '#dc2626'};">
+            ${t.type === 'income' ? '+' : '-'}${(t.amount + t.fee).toLocaleString()} ETB
+          </strong>
+        </div>
+      `).join('');
+
+      document.getElementById('equb-list').innerHTML = equbs.map(e => `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>${e.title}</strong>
+            <strong style="color:#059669;">${e.amount.toLocaleString()} ETB</strong>
+          </div>
+          <div style="font-size:13px; color:#64748b; margin:6px 0;">Round ${e.paid} of ${e.total} (Pool: ${(e.amount * e.total).toLocaleString()} ETB)</div>
+          <button onclick="payRound(${e.id})" style="padding:6px 12px; background:#f1f5f9; border:none; border-radius:8px; font-weight:bold; font-size:12px;">+ Mark Next Round Paid</button>
+        </div>
+      `).join('');
+    }
+    render();
+  </script>
+</body>
+</html>
