@@ -14,6 +14,11 @@
     .btn-primary { width: 100%; padding: 12px; background: #059669; color: #fff; border: none; border-radius: 10px; font-weight: bold; }
     .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding: 10px 0; }
     .hidden { display: none; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+.chip { padding: 6px 14px; border-radius: 99px; border: 1px solid #cbd5e1; background: #fff; color: #475569; font-size: 13px; font-weight: 600; }
+.chip.active { background: #059669; color: #fff; border-color: #059669; }
+.nav { bottom: 14px; left: 16px; right: 16px; background: rgba(255,255,255,0.92); backdrop-filter: blur(10px); border-radius: 22px; box-shadow: 0 8px 24px rgba(15,23,42,0.12); }
+
   </style>
 </head>
 <body>
@@ -44,6 +49,13 @@
 </div>
 
     <h3 style="font-size:16px; margin-bottom:10px;">Recent Activity</h3>
+    <div class="chips" id="filter-chips">
+  <button onclick="setFilter('All')" class="chip active">All</button>
+  <button onclick="setFilter('Telebirr')" class="chip">Telebirr</button>
+  <button onclick="setFilter('CBE')" class="chip">CBE</button>
+  <button onclick="setFilter('Cash')" class="chip">Cash</button>
+</div>
+
     <div id="tx-list"></div>
   </div>
 
